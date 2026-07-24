@@ -1,18 +1,18 @@
 /**
- * ADD.JS — Экран добавления слов с поддержкой реляционной структуры примеров.
+ * ADD.JS — Экран добавления слов с поддержкой реляционной структуры примеров Supabase.
  * Полностью интегрирован с глобальным состоянием ядра (main.js).
  */
 
-// Грамматические категории (Части речи) для селекта
+// Грамматические категории (Части речи) с числовыми ID для связи с таблицей parts_of_speech
 const grammarCategories = [
-    { id: 'существительное', name: 'существительное' },
-    { id: 'глагол', name: 'глагол' },
-    { id: 'прилагательное', name: 'прилагательное' },
-    { id: 'числительное', name: 'числительное' },
-    { id: 'местоимение', name: 'местоимение' },
-    { id: 'имя собственное', name: 'имя собственное' },
-    { id: 'наречие', name: 'наречие' },
-    { id: 'другое', name: 'другое' }
+    { id: 1, code: 'Noun', name: 'существительное' },
+    { id: 2, code: 'Verb', name: 'глагол' },
+    { id: 3, code: 'Adjective', name: 'прилагательное' },
+    { id: 4, code: 'Numeral', name: 'числительное' },
+    { id: 5, code: 'Pronoun', name: 'местоимение' },
+    { id: 6, code: 'Proper_Noun', name: 'имя собственное' },
+    { id: 7, code: 'Adverb', name: 'наречие' },
+    { id: 8, code: 'Other', name: 'другое' }
 ];
 
 // Глобальное состояние текущей карточки в рамках экрана добавления
@@ -29,7 +29,7 @@ let currentCardState = {
     Folder: 'Общая',
     Part_Of_Speech: '',
     Comment: '',
-    examples: [] // Массив объектов новой структуры Examples
+    examples: []    // Массив объектов структуры Examples
 };
 
 // Флаги видимости дополнительных полей UI
@@ -38,8 +38,8 @@ let activeOptionalFields = {
     transcription: false,
     association: false,
     comment: false,
-	variations: false,
-	source: false,
+    variations: false,
+    source: false,
     image_url: false,
     examples: false // Строго в самом конце списка
 };
@@ -48,7 +48,7 @@ let activeOptionalFields = {
  * Инициализация экрана добавления (вызывается роутером из main.js)
  */
 function initAddScreen(container) {
-    const languages = window.APP_STATE.languages || [];
+    const languages = window.APP_STATE?.languages || [];
 
     // Предзаполняем язык, если он выбран на дашборде
     if (typeof dashboardState !== 'undefined' && dashboardState.selectedLangId) {
@@ -68,8 +68,8 @@ function initAddScreen(container) {
  * Отрисовка формы в переданный контейнер рабочей зоны
  */
 function renderAddForm(container) {
-    const languages = window.APP_STATE.languages || [];
-    const words = window.APP_STATE.words || [];
+    const languages = window.APP_STATE?.languages || [];
+    const words = window.APP_STATE?.words || [];
 
     // Генерируем опции языков на базе загруженного глобального APP_STATE
     const langOptions = languages.map(l => 
@@ -101,7 +101,7 @@ function renderAddForm(container) {
                             <button type="button" class="toggle-example-details-btn" data-index="${index}" title="${isExpanded ? 'Скрыть доп. поля' : 'Показать доп. поля'}" style="background: none; border: none; cursor: pointer; font-size: 1.1rem; color: var(--primary-color, #2563eb); font-weight: bold;">
                                 ${isExpanded ? '−' : '＋'}
                             </button>
-                            <button class="remove-example-btn" data-index="${index}" title="Удалить пример">✕</button>
+                            <button type="button" class="remove-example-btn" data-index="${index}" title="Удалить пример">✕</button>
                         </div>
                     </div>
                     <div class="example-inputs-grid">
@@ -127,7 +127,7 @@ function renderAddForm(container) {
         if (currentCardState.examples.length < 10) {
             examplesHTML += `
                 <div class="add-more-example-zone animate-fade" style="text-align: left; margin-top: 10px;">
-                    <button id="add-more-example-btn" class="add-sub-link-btn">+ Добавить пример (${currentCardState.examples.length}/10)</button>
+                    <button type="button" id="add-more-example-btn" class="add-sub-link-btn">+ Добавить пример (${currentCardState.examples.length}/10)</button>
                 </div>
             `;
         }
@@ -138,7 +138,7 @@ function renderAddForm(container) {
         <div class="add-screen-container">
             <!-- КНОПКА ОЧИСТКИ ВЕРХНЕЙ ЧАСТИ ФОРМЫ -->
             <div class="clear-zone-container">
-                <button id="clear-fields-btn" class="clear-action-link">✕ Очистить введенные поля</button>
+                <button type="button" id="clear-fields-btn" class="clear-action-link">✕ Очистить введенные поля</button>
             </div>
 
             <div class="field-block section-original">
@@ -187,7 +187,7 @@ function renderAddForm(container) {
                         </div>
                     ` : ''}
 					
-					${activeOptionalFields.source ? `
+                    ${activeOptionalFields.source ? `
                         <div class="input-group-row dynamic-row animate-fade">
                             <input type="text" id="input-source" class="minimal-input sub-input" placeholder="📖 Источник слова (книга, табличка, автор)..." value="${currentCardState.Source}">
                         </div>
@@ -206,14 +206,14 @@ function renderAddForm(container) {
 
             <!-- ПАНЕЛЬ ТУГГЛОВ -->
             <div class="optional-fields-toggles">
-                <button class="toggle-field-btn ${activeOptionalFields.grammar ? 'active' : ''}" data-field="grammar">Категория</button>
-                <button class="toggle-field-btn ${activeOptionalFields.transcription ? 'active' : ''}" data-field="transcription">Транскрипция</button>
-                <button class="toggle-field-btn ${activeOptionalFields.association ? 'active' : ''}" data-field="association">Ассоциация</button>
-                <button class="toggle-field-btn ${activeOptionalFields.comment ? 'active' : ''}" data-field="comment">Комментарий</button>
-                <button class="toggle-field-btn ${activeOptionalFields.variations ? 'active' : ''}" data-field="variations">Синонимы</button>
-                <button class="toggle-field-btn ${activeOptionalFields.source ? 'active' : ''}" data-field="source">Источник</button>
-				<button class="toggle-field-btn ${activeOptionalFields.image_url ? 'active' : ''}" data-field="image_url">Картинка</button>
-                <button class="toggle-field-btn ${activeOptionalFields.examples ? 'active' : ''}" data-field="examples">Примеры контекста</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.grammar ? 'active' : ''}" data-field="grammar">Категория</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.transcription ? 'active' : ''}" data-field="transcription">Транскрипция</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.association ? 'active' : ''}" data-field="association">Ассоциация</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.comment ? 'active' : ''}" data-field="comment">Комментарий</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.variations ? 'active' : ''}" data-field="variations">Синонимы</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.source ? 'active' : ''}" data-field="source">Источник</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.image_url ? 'active' : ''}" data-field="image_url">Картинка</button>
+                <button type="button" class="toggle-field-btn ${activeOptionalFields.examples ? 'active' : ''}" data-field="examples">Примеры контекста</button>
             </div>
 
             <!-- ИНДИКАТОР АВТОСОХРАНЕНИЯ -->
@@ -221,7 +221,7 @@ function renderAddForm(container) {
 
             <!-- ФИКСИРОВАННАЯ КНОПКА ОТПРАВКИ -->
             <div class="plus-btn-container">
-                <button id="submit-word-btn" class="huge-plus-btn" title="Сохранить слово и примеры в Google Таблицу">＋</button>
+                <button type="button" id="submit-word-btn" class="huge-plus-btn" title="Сохранить слово и примеры в Supabase">＋</button>
             </div>
         </div>
     `;
@@ -239,7 +239,7 @@ function renderAddForm(container) {
 }
 
 /**
- * Привязка слушателей событий UI и отправка в бэкенд
+ * Привязка слушателей событий UI и отправка в Supabase
  */
 function setupAddListeners(container) {
     
@@ -282,6 +282,7 @@ function setupAddListeners(container) {
         if (activeOptionalFields.examples) {
             const rows = container.querySelectorAll('.example-form-row');
             currentCardState.examples = Array.from(rows).map((row, i) => {
+                const textInp = row.querySelector('.ex-text-input');
                 const transInp = row.querySelector('.ex-trans-input');
                 const transcInp = row.querySelector('.ex-transc-input');
                 const commInp = row.querySelector('.ex-comment-input');
@@ -289,15 +290,17 @@ function setupAddListeners(container) {
                 const fontInp = row.querySelector('.ex-font-input');
                 const addConInp = row.querySelector('.ex-add-concepts-input');
 
+                const prev = currentCardState.examples[i] || {};
+
                 return {
-                    Example_Text: row.querySelector('.ex-text-input').value.trim(),
-                    Example_Translation: transInp ? transInp.value.trim() : (currentCardState.examples[i]?.Example_Translation || ''),
-                    Example_Transcription: transcInp ? transcInp.value.trim() : (currentCardState.examples[i]?.Example_Transcription || ''),
-                    Example_Comment: commInp ? commInp.value.trim() : (currentCardState.examples[i]?.Example_Comment || ''),
-                    Example_Source: srcInp ? srcInp.value.trim() : (currentCardState.examples[i]?.Example_Source || ''),
-                    Example_Font: fontInp ? fontInp.value.trim() : (currentCardState.examples[i]?.Example_Font || ''),
-                    Additional_Concept_IDs: addConInp ? addConInp.value.trim() : (currentCardState.examples[i]?.Additional_Concept_IDs || ''),
-                    _expanded: currentCardState.examples[i]?._expanded || false
+                    Example_Text: textInp ? textInp.value.trim() : (prev.Example_Text || ''),
+                    Example_Translation: transInp ? transInp.value.trim() : (prev.Example_Translation || ''),
+                    Example_Transcription: transcInp ? transcInp.value.trim() : (prev.Example_Transcription || ''),
+                    Example_Comment: commInp ? commInp.value.trim() : (prev.Example_Comment || ''),
+                    Example_Source: srcInp ? srcInp.value.trim() : (prev.Example_Source || ''),
+                    Example_Font: fontInp ? fontInp.value.trim() : (prev.Example_Font || ''),
+                    Additional_Concept_IDs: addConInp ? addConInp.value.trim() : (prev.Additional_Concept_IDs || ''),
+                    _expanded: prev._expanded || false
                 };
             });
         }
@@ -318,7 +321,6 @@ function setupAddListeners(container) {
             currentCardState.Comment = '';
             currentCardState.examples = [];
             
-            // Закрываем вкладки дополнительных полей
             Object.keys(activeOptionalFields).forEach(key => activeOptionalFields[key] = false);
             
             renderAddForm(container);
@@ -353,7 +355,7 @@ function setupAddListeners(container) {
         }
     }
 
-    // Управление динамическими примерами (Добавление / Удаление в строке / Разворачивание полей)
+    // Управление динамическими примерами
     if (activeOptionalFields.examples) {
         const addMoreBtn = document.getElementById('add-more-example-btn');
         if (addMoreBtn) {
@@ -375,7 +377,6 @@ function setupAddListeners(container) {
             };
         }
 
-        // Слушатель разворачивания дополнительных полей примера через "+"
         container.querySelectorAll('.toggle-example-details-btn').forEach(btn => {
             btn.onclick = (e) => {
                 syncStateFromDOM();
@@ -395,82 +396,112 @@ function setupAddListeners(container) {
         });
     }
 
-    // Финальная кнопка отправки данных (Обращение к транспорту ядра main.js)
+    // Финальная кнопка отправки данных
     const submitBtn = document.getElementById('submit-word-btn');
     if (submitBtn) {
         submitBtn.onclick = async () => {
+            console.log('👆 [add.js] Кнопка "+" нажата!');
+
+            console.log('🔍 [add.js] Проверка window.sendToDatabase:', typeof window.sendToDatabase);
+            if (typeof window.sendToDatabase !== 'function') {
+                console.error('❌ [add.js] window.sendToDatabase НЕ является функцией!');
+                alert('Модуль базы данных еще не загружен! Пожалуйста, подождите пару секунд.');
+                return;
+            }
+
             syncStateFromDOM();
+            console.log('📦 [add.js] Собрано состояние формы:', currentCardState);
             
             if (!currentCardState.Word) {
+                console.warn('⚠️ [add.js] Отмена: поле "Новое слово" пустое');
                 if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('error');
                 alert('Поле "Новое слово" обязательно для заполнения!');
                 return;
             }
 
-            // Валидация обязательных полей для заполненных примеров
-            if (activeOptionalFields.examples && currentCardState.examples.length > 0) {
-                for (let i = 0; i < currentCardState.examples.length; i++) {
-                    const ex = currentCardState.examples[i];
-                    if (!ex.Example_Text) {
-                        if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('error');
-                        alert(`В примере #${i + 1} поле "Текст примера" обязательно для заполнения!`);
-                        return;
-                    }
-                }
-            }
-
-            // Блокируем элемент управления отправкой
             submitBtn.disabled = true;
             if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('process');
 
-            // ID связи для реляционной целостности таблиц
             const conceptId = 'C_' + Date.now();
-
-            // 1. Формируем тело запроса для Слова
-            const wordPayload = {
-                _targetSheet: 'Words',
-                Concept_ID: conceptId,
-                Lang_ID: currentCardState.Lang_ID,
-                Word: currentCardState.Word,
-                Translation: currentCardState.Translation,
-                Transcription: currentCardState.Transcription,
-                Variations: currentCardState.Variations, // Сохраняем варианты отдельно
-                Source: currentCardState.Source,         // Сохраняем источник отдельно
-                Association: currentCardState.Association,
-                Image_URL: currentCardState.Image_URL,
-                Folder: currentCardState.Folder,
-                Part_Of_Speech: currentCardState.Part_Of_Speech,
-                Comment: currentCardState.Comment
-            };
-
-            // 2. Сборка массива промисов примеров с автовычислением служебных тэгов Concept_ID и Lang_ID
-            const examplesPromises = currentCardState.examples.map(ex => {
-                return window.sendToDatabase({
-                    _targetSheet: 'Examples',
-                    Concept_ID: conceptId,       
-                    Lang_ID: currentCardState.Lang_ID, 
-                    Example_Text: ex.Example_Text,
-                    Example_Transcription: ex.Example_Transcription,
-                    Example_Translation: ex.Example_Translation,
-                    Example_Comment: ex.Example_Comment,
-                    Example_Source: ex.Example_Source,
-                    Example_Font: ex.Example_Font,
-                    Additional_Concept_IDs: ex.Additional_Concept_IDs
-                });
-            });
+            console.log('🔑 [add.js] Сгенерирован Concept_ID:', conceptId);
 
             try {
-                // Отправляем основное слово через глобальный транспорт ядра
-                await window.sendToDatabase(wordPayload);
-                
-                // Отправляем связанные примеры пачкой (параллельно)
-                if (examplesPromises.length > 0) {
-                    await Promise.all(examplesPromises);
+                // Шаг 1: Concepts
+                console.log('⏳ [add.js] Шаг 1: Сохранение концепта...');
+                await window.sendToDatabase('concepts', {
+                    ID: conceptId,
+                    Concept_Name: currentCardState.Word,
+                    Description: (activeOptionalFields.comment && currentCardState.Comment) ? currentCardState.Comment : null
+                });
+
+                // Шаг 2: Words (Динамическая сборка payload — только выбранные поля)
+                console.log('⏳ [add.js] Шаг 2: Динамическая сборка payload слова...');
+                const wordPayload = {
+                    Concept_ID: conceptId,
+                    Lang_ID: currentCardState.Lang_ID,
+                    Word: currentCardState.Word,
+                    Translation: currentCardState.Translation || null,
+                    Folder: currentCardState.Folder || 'Общая'
+                };
+
+                if (activeOptionalFields.grammar && currentCardState.Part_Of_Speech) {
+                    wordPayload.Part_Of_Speech = parseInt(currentCardState.Part_Of_Speech, 10);
+                }
+                if (activeOptionalFields.transcription && currentCardState.Transcription) {
+                    wordPayload.Transcription = currentCardState.Transcription;
+                }
+                if (activeOptionalFields.association && currentCardState.Association) {
+                    wordPayload.Association = currentCardState.Association;
+                }
+                if (activeOptionalFields.comment && currentCardState.Comment) {
+                    wordPayload.Comment = currentCardState.Comment;
+                }
+                if (activeOptionalFields.variations && currentCardState.Variations) {
+                    wordPayload.Variations = currentCardState.Variations;
+                }
+                if (activeOptionalFields.source && currentCardState.Source) {
+                    wordPayload.Source = currentCardState.Source;
+                }
+                if (activeOptionalFields.image_url && currentCardState.Image_URL) {
+                    wordPayload.Image_URL = currentCardState.Image_URL;
                 }
 
+                console.log('🚀 [add.js] Отправка слов в Supabase:', wordPayload);
+                await window.sendToDatabase('words', wordPayload);
+
+                // Шаг 3: Examples (если есть)
+                if (activeOptionalFields.examples && currentCardState.examples.length > 0) {
+                    console.log('⏳ [add.js] Шаг 3: Сохранение примеров...');
+                    for (const ex of currentCardState.examples) {
+                        if (!ex.Example_Text) continue;
+
+                        const examplePayload = {
+                            Lang_ID: currentCardState.Lang_ID,
+                            Example_Text: ex.Example_Text
+                        };
+                        if (ex.Example_Translation) examplePayload.Example_Translation = ex.Example_Translation;
+                        if (ex.Example_Transcription) examplePayload.Example_Transcription = ex.Example_Transcription;
+                        if (ex.Example_Comment) examplePayload.Example_Comment = ex.Example_Comment;
+                        if (ex.Example_Source) examplePayload.Example_Source = ex.Example_Source;
+                        if (ex.Example_Font) examplePayload.Example_Font = ex.Example_Font;
+
+                        const savedExamples = await window.sendToDatabase('examples', examplePayload);
+
+                        if (savedExamples && savedExamples[0]) {
+                            const exampleId = savedExamples[0].id;
+                            await window.sendToDatabase('concept_examples', {
+                                Concept_ID: conceptId,
+                                Example_ID: exampleId,
+                                Is_Primary: true
+                            });
+                        }
+                    }
+                }
+
+                console.log('🎉 [add.js] Успешно! Все данные записаны.');
                 if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('success');
 
-                // Мягкий сброс формы (сохраняем выбранную папку, язык и источник для потокового ввода)
+                // Очистка формы
                 currentCardState = {
                     Concept_ID: null,
                     Lang_ID: currentCardState.Lang_ID,
@@ -480,27 +511,23 @@ function setupAddListeners(container) {
                     Variations: '',
                     Association: '',
                     Image_URL: '',
-                    Source: currentCardState.Source, // Оставляем для потокового ввода памятников
+                    Source: currentCardState.Source,
                     Folder: currentCardState.Folder,
                     Part_Of_Speech: '',
                     Comment: '',
                     examples: []
                 };
 
-                // Сворачиваем дополнительные вкладки для чистоты интерфейса
                 Object.keys(activeOptionalFields).forEach(key => activeOptionalFields[key] = false);
                 
-                // Перезагружаем кэш данных приложения и обновляем списки
                 if (typeof window.initApp === 'function') {
                     await window.initApp();
                 }
 
-                // Фокусируем пользователя обратно на поле ввода
-                const newWordInput = document.getElementById('input-word');
-                if (newWordInput) newWordInput.focus();
+                renderAddForm(container);
 
             } catch (err) {
-                console.error('Ошибка добавления записи:', err);
+                console.error('💥 [add.js] Критическая ошибка при сохранении:', err);
                 if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('error');
             } finally {
                 submitBtn.disabled = false;
