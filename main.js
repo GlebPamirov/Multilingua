@@ -1,127 +1,82 @@
 /**
- * MAIN.JS — Архитектурное ядро приложения.
- * Управляет глобальным состоянием (БД), навигацией и статусом подключения.
+ * MAIN.JS — Архитектурное ядро приложения (Supabase Edition).
  */
 
-// Глобальное состояние приложения, наполняемое из Google Sheets
-window.APP_STATE = {
-    languages: [], // Данные листа Languages
-    words: [],     // Данные листа Words
-    examples: []   // Данные листа Examples
-};
+// 1. Инициализация Supabase
+const SUPABASE_URL = 'https://zyrwlqtrdmyzrezzjgba.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5cndscXRyZG15enJlenpqZ2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ5MDUyNjAsImV4cCI6MjEwMDQ4MTI2MH0.6AvQ2zasUlYkioJOEf_lm92aWxb6EmScmbFrCxW2SaQ';
 
-// URL вашего развернутого Web App Google Apps Script
-const DATABASE_URL = 'https://script.google.com/macros/s/AKfycbwTCfjjGniuCIE4Y2YjffknmlpUwacoM3HWBfeQg6gPhWsVB-kHp4gZ8ny3tReoLT8k/exec'; 
+window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// Глобальное состояние приложения
+window.APP_STATE = {
+    languages: [],
+    words: [],
+    examples: []
+};
 
 // DOM Элементы
 const mainContainer = document.getElementById('main-container');
 const connectionStatus = document.getElementById('connection-status');
 const navButtons = document.querySelectorAll('.nav-btn');
 
-/**
- * Инициализация приложения при загрузке страницы
- */
 document.addEventListener('DOMContentLoaded', async () => {
     setupNavigationListeners();
     await initApp();
 });
 
 /**
- * Основная функция загрузки данных и проверки связи с БД
+ * Загрузка всех необходимых данных из Supabase за один параллельный запрос
  */
 async function initApp() {
-    updateConnectionStatus('checking', 'Проверка связи...');
+    updateConnectionStatus('checking', 'Загрузка...');
     
     try {
-        const response = await fetch(`${DATABASE_URL}?action=get_state`);
-        if (!response.ok) throw new Error('Сетевая ошибка при ответе БД');
-        
-        const data = await response.json();
-        
-        // Наполняем глобальное состояние
-        window.APP_STATE.languages = data.languages || [];
-        window.APP_STATE.words = data.words || [];
-        window.APP_STATE.examples = data.examples || [];
-        
+        const startTime = performance.now();
+
+        // Параллельно запрашиваем данные из 3 основных таблиц
+        const [langRes, wordsRes, examplesRes] = await Promise.all([
+            window.supabaseClient.from('languages').select('*'),
+            window.supabaseClient.from('words').select('*'),
+            window.supabaseClient.from('examples').select('*')
+        ]);
+
+        if (langRes.error) throw langRes.error;
+        if (wordsRes.error) throw wordsRes.error;
+        if (examplesRes.error) throw examplesRes.error;
+
+        // Заполняем глобальное состояние
+        window.APP_STATE.languages = langRes.data || [];
+        window.APP_STATE.words = wordsRes.data || [];
+        window.APP_STATE.examples = examplesRes.data || [];
+
+        const duration = (performance.now() - startTime).toFixed(0);
+        console.log(`⚡ Данные загружены из Supabase за ${duration} мс!`);
+
         updateConnectionStatus('online', 'БД Online');
         
-        if (typeof renderLanguageList === 'function') renderLanguageList();
-        if (typeof populateLanguageSelects === 'function') populateLanguageSelects();
+        // Вызываем функции отрисовки списков, если они объявлены в других модулях
+        if (typeof window.renderLanguageList === 'function') window.renderLanguageList();
+        if (typeof window.populateLanguageSelects === 'function') window.populateLanguageSelects();
         
-        // Перерисовываем активный экран ПОСЛЕ того, как данные записались в APP_STATE
+        // Отрисовка текущего активного экрана
         const activeNav = document.querySelector('.nav-btn.active');
         if (activeNav) {
             switchScreen(activeNav.dataset.screen);
+        } else {
+            // По умолчанию открываем приборную панель
+            switchScreen('dashboard');
         }
 
     } catch (error) {
-        console.error('Ошибка подключения к Google Sheets:', error);
-        updateConnectionStatus('offline', 'БД Offline');
+        console.error('Ошибка работы с Supabase:', error);
+        updateConnectionStatus('offline', 'Ошибка БД');
     }
 }
 
 /**
- * Функция отправки данных в БД (вызывается из add.js и модулей повторения)
- */
-async function sendToDatabase(payload) {
-    updateConnectionStatus('sync', 'Синхронизация...');
-    
-    try {
-        const response = await fetch(DATABASE_URL, {
-            method: 'POST',
-            redirect: 'follow', // Важно для работы с редиректами Google Apps Script
-            body: JSON.stringify(payload)
-        });
-        
-        if (!response.ok) throw new Error('Ошибка записи в таблицу');
-        
-        updateConnectionStatus('online', 'БД Online');
-        return await response.json();
-    } catch (error) {
-        console.error('Ошибка записи:', error);
-        updateConnectionStatus('offline', 'Ошибка сохранения');
-        throw error;
-    }
-}
-
-/**
- * Вспомогательная функция управления текстом и стилем бейджа статуса
- */
-function updateConnectionStatus(statusClass, text) {
-    if (!connectionStatus) return;
-    
-    // Сбрасываем все старые классы состояния
-    connectionStatus.className = 'status-badge ' + statusClass;
-    connectionStatus.textContent = text;
-}
-
-/**
- * Управление глобальной навигацией (Нижний таб-бар) и кнопками статуса
- */
-function setupNavigationListeners() {
-    // Добавляем перезагрузку страницы по клику на элемент connectionStatus
-    if (connectionStatus) {
-        connectionStatus.style.cursor = 'pointer'; // Делаем элемент визуально кликабельным
-        connectionStatus.onclick = (e) => {
-            e.preventDefault();
-            updateConnectionStatus('sync', 'Перезагрузка...');
-            window.location.reload();
-        };
-    }
-
-    navButtons.forEach(btn => {
-        btn.onclick = (e) => {
-            navButtons.forEach(b => b.classList.remove('active'));
-            const targetBtn = e.target.closest('.nav-btn');
-            targetBtn.classList.add('active');
-            
-            switchScreen(targetBtn.dataset.screen);
-        };
-    });
-}
-
-/**
- * Роутер экранов: очищает контейнер и запускает рендеринг нужного модуля
+ * Переключатель экранов приложения
+ * @param {string} screenName - Имя экрана ('dashboard', 'cards', 'dictionary', 'add')
  */
 function switchScreen(screenName) {
     if (!mainContainer) return;
@@ -135,22 +90,24 @@ function switchScreen(screenName) {
                 mainContainer.innerHTML = '<p class="empty-notify">Модуль приборной панели не найден.</p>';
             }
             break;
+
         case 'cards':
             if (typeof window.initCards === 'function') {
-                // ПЕРЕДАЕМ ДАННЫЕ ИЗ ГЛОБАЛЬНОГО СОСТОЯНИЯ:
+                // Передаем сгенерированный массив слов из глобального состояния Supabase
                 window.initCards(mainContainer, window.APP_STATE.words);
             } else {
                 mainContainer.innerHTML = '<p class="empty-notify">Модуль интервальных карточек скоро будет подключен...</p>';
             }
             break;
+
         case 'dictionary':
-            // ИСПРАВЛЕНО: имя функции изменено с initDictionaryScreen на initDictionary
             if (typeof window.initDictionary === 'function') {
                 window.initDictionary(mainContainer);
             } else {
                 mainContainer.innerHTML = '<p class="empty-notify">Модуль полного словаря в разработке...</p>';
             }
             break;
+
         case 'add':
             if (typeof window.initAddScreen === 'function') {
                 window.initAddScreen(mainContainer);
@@ -158,16 +115,48 @@ function switchScreen(screenName) {
                 mainContainer.innerHTML = '<p class="empty-notify">Модуль добавления слов не найден.</p>';
             }
             break;
+
         default:
             mainContainer.innerHTML = '<p class="empty-notify">Экран не найден.</p>';
     }
 }
 
-// Делаем функции доступными глобально для вызовов из других файлов при необходимости
+/**
+ * Настройка обработчиков кликов по нижней/верхней навигационной панели
+ */
+function setupNavigationListeners() {
+    if (!navButtons || navButtons.length === 0) return;
+
+    navButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const targetBtn = e.currentTarget;
+            const screenName = targetBtn.dataset.screen;
+
+            if (!screenName) return;
+
+            // Обновляем визуальный активный класс на кнопках
+            navButtons.forEach(b => b.classList.remove('active'));
+            targetBtn.classList.add('active');
+
+            // Переключаем экран
+            switchScreen(screenName);
+        });
+    });
+}
+
+/**
+ * Управление бейджем статуса подключения
+ * @param {string} status - Статус ('online', 'offline', 'checking', 'sync')
+ * @param {string} text - Отображаемый текст
+ */
+function updateConnectionStatus(status, text) {
+    if (!connectionStatus) return;
+
+    connectionStatus.className = `status-badge ${status}`;
+    connectionStatus.textContent = text || status;
+}
+
+// Экспортируем функции в глобальную область видимости window
 window.initApp = initApp;
-window.sendToDatabase = sendToDatabase;
-window.showAutosaveStatus = (status) => {
-    if (status === 'process') updateConnectionStatus('sync', 'Сохранение...');
-    if (status === 'success') updateConnectionStatus('online', 'БД Online');
-    if (status === 'error') updateConnectionStatus('offline', 'Ошибка');
-};
+window.switchScreen = switchScreen;
+window.updateConnectionStatus = updateConnectionStatus;
