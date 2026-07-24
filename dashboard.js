@@ -1,6 +1,6 @@
 /**
  * DASHBOARD.JS — Двухуровневая приборная панель + Динамические папки и карточки из БД.
- * Полностью интегрирован с глобальным состоянием ядра (main.js).
+ * Полностью интегрирован с глобальным состоянием ядра (main.js) и Supabase.
  */
 
 // Глобальное состояние навигации внутри дашборда
@@ -34,7 +34,7 @@ function renderDashboard(container) {
 }
 
 /**
- * 1. Экран ЯЗЫКОВ (Берет данные из реального кеша БД)
+ * 1. Экран ЯЗЫКОВ (Берет данные из реального кеша БД Supabase)
  */
 function renderLanguagesView(container) {
     const languages = window.APP_STATE.languages || [];
@@ -45,7 +45,7 @@ function renderLanguagesView(container) {
         const progress = lang.Mastered_Percentage || 0;
 
         // Вычисляем показатели для меню PLAY по этому языку
-        const langWords = words.filter(w => w.Lang_ID == lang.ID);
+        const langWords = words.filter(w => String(w.Lang_ID) === String(lang.ID));
         const unlearned = langWords.filter(w => !w.Repetitions || parseInt(w.Repetitions) === 0).length;
         const now = new Date();
         const readyForReview = langWords.filter(w => w.Next_Review && new Date(w.Next_Review) <= now).length;
@@ -82,10 +82,10 @@ function renderFoldersView(container) {
     const languages = window.APP_STATE.languages || [];
     const words = window.APP_STATE.words || [];
     
-    const currentLang = languages.find(l => l.ID == dashboardState.selectedLangId);
+    const currentLang = languages.find(l => String(l.ID) === String(dashboardState.selectedLangId));
     
     // Вытаскиваем все слова выбранного языка
-    const langWords = words.filter(w => w.Lang_ID == dashboardState.selectedLangId);
+    const langWords = words.filter(w => String(w.Lang_ID) === String(dashboardState.selectedLangId));
     
     // Собираем уникальный список папок
     const folderMap = {};
@@ -139,15 +139,14 @@ function renderWordsView(container) {
     const languages = window.APP_STATE.languages || [];
     const words = window.APP_STATE.words || [];
 
-    const currentLang = languages.find(l => l.ID == dashboardState.selectedLangId);
-    const folderWords = words.filter(w => w.Lang_ID == dashboardState.selectedLangId && (w.Folder || "Общая") === dashboardState.selectedFolderName);
+    const currentLang = languages.find(l => String(l.ID) === String(dashboardState.selectedLangId));
+    const folderWords = words.filter(w => String(w.Lang_ID) === String(dashboardState.selectedLangId) && (w.Folder || "Общая") === dashboardState.selectedFolderName);
 
     const wordsHTML = folderWords.map(w => `
         <div class="word-list-row" data-concept-id="${w.Concept_ID}">
             <span class="word-cell-native" style="font-family: ${currentLang?.Script_Font_1 || 'inherit'}">${w.Word}</span>
             <span class="word-cell-arrow">→</span>
-			<span class="word-cell-native" style="font-family: ${currentLang?.Script_Font_1 || 'inherit'}">${w.Translation}</span>
-            
+            <span class="word-cell-native" style="font-family: ${currentLang?.Script_Font_1 || 'inherit'}">${w.Translation || ''}</span>
         </div>
     `).join('');
 
@@ -218,13 +217,14 @@ function setupLanguagesListeners(container) {
             activeMenuLangId = t.dataset.langId;
             activeMenuFolderName = null;
             const languages = window.APP_STATE.languages || [];
-            const langObj = languages.find(l => l.ID == activeMenuLangId);
+            const langObj = languages.find(l => String(l.ID) === String(activeMenuLangId));
             if (langObj) {
                 openPlayMenu(langObj.Language_Name, { unlearned: t.dataset.unlearned, ready_for_review: t.dataset.review });
             }
         };
     });
 
+    // Обработчик добавления нового языка в БД Supabase
     const addLangBtn = document.getElementById('add-new-lang-btn');
     if (addLangBtn) {
         addLangBtn.onclick = async () => {
@@ -234,25 +234,28 @@ function setupLanguagesListeners(container) {
             
             if (name && code) {
                 if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('process');
+                
+                const formattedCode = code.trim().toUpperCase();
+                
                 try {
-                    await window.sendToDatabase({
-                        _targetSheet: 'Languages',
-                        ID: 'L_' + Date.now(),
+                    // Прямой запрос в таблицу 'languages' Supabase
+                    await window.sendToDatabase('languages', {
+                        ID: formattedCode,
                         Language_Name: name.trim(),
-                        Language_Code: code.trim().toUpperCase(),
-                        Script_Font_1: font.trim(),
+                        Language_Code: formattedCode,
+                        Script_Font_1: font.trim() || null,
                         Words_Count: 0,
                         Mastered_Percentage: 0
                     });
                     
                     if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('success');
                     
-                    // Перезапрашиваем данные из Google Таблиц в кэш ядра
+                    // Перезапрашиваем данные из Supabase в глобальный кэш
                     if (typeof window.initApp === 'function') {
                         await window.initApp();
                     }
                 } catch (err) {
-                    console.error('Ошибка добавления языка:', err);
+                    console.error('Ошибка добавления языка в Supabase:', err);
                     if (typeof window.showAutosaveStatus === 'function') window.showAutosaveStatus('error');
                 }
             }
@@ -298,7 +301,6 @@ function setupFoldersListeners(container) {
         addFolderBtn.onclick = () => {
             const folderName = prompt('Введите название новой папки:');
             if (folderName && folderName.trim()) {
-                // В реляционной архитектуре папка физически материализуется при создании в ней первого слова
                 dashboardState.currentView = 'words';
                 dashboardState.selectedFolderName = folderName.trim();
                 renderDashboard(container);
@@ -348,9 +350,9 @@ function openFullWordCard(w) {
 
     const languages = window.APP_STATE.languages || [];
     const examples = window.APP_STATE.examples || [];
-    const currentLang = languages.find(l => l.ID == w.Lang_ID);
+    const currentLang = languages.find(l => String(l.ID) === String(w.Lang_ID));
 
-    // Вытягиваем реляционные примеры из кэша, проверяя основной и дополнительные Concept_ID
+    // Вытягиваем реляционные примеры из кэша
     const relatedExamples = examples.filter(ex => {
         if (ex.Concept_ID === w.Concept_ID) return true;
         if (ex.Additional_Concept_IDs) {
@@ -368,7 +370,7 @@ function openFullWordCard(w) {
                     <li style="font-family: ${ex.Example_Font || currentLang?.Script_Font_1 || 'inherit'}">
                         <b>“ ${ex.Example_Text} ”</b>
                         ${ex.Example_Transcription ? `<br><small>[${ex.Example_Transcription}]</small>` : ''}
-                        <br><span class="ex-trans-lbl">→ ${ex.Example_Translation}</span>
+                        <br><span class="ex-trans-lbl">→ ${ex.Example_Translation || ''}</span>
                         ${ex.Example_Comment ? `<br><i class="ex-comm-lbl">${ex.Example_Comment}</i>` : ''}
                     </li>
                 `).join('')}
@@ -455,7 +457,7 @@ function setupSharedModalListeners() {
 }
 
 /**
- * Обработка нажатий на действия меню (редирект или вызов подсистем)
+ * Обработка нажатий на действия меню
  */
 function handleMenuAction(action, langId, folderName) {
     if (action === 'add') {
@@ -471,7 +473,6 @@ function handleMenuAction(action, langId, folderName) {
             
             const folderSelect = document.getElementById('form-folder-select');
             if (folderSelect && folderName) {
-                // Если выбранной папки еще нет в селекте фильтра, динамически создаем опцию
                 if (!folderSelect.querySelector(`option[value="${folderName}"]`)) {
                     const opt = new Option(folderName, folderName);
                     folderSelect.add(opt);
