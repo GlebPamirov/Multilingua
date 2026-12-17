@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Multilingua Studio</title>
+
+    <!-- Веб-шрифты для древних, восточных, семитских, индийских и европейских письменностей -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cardo:ital,wght@0,400;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Frank+Ruhl+Libre:wght@400;600&family=Gentium+Plus:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Klee+One:wght@400;600&family=Liu+Jian+Mao+Cao&family=Ma+Shan+Zheng&family=Noto+Naskh+Arabic:wght@400;600&family=Noto+Sans+Arabic:wght@400;600&family=Noto+Sans+Cuneiform&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Egyptian+Hieroglyphs&family=Noto+Sans+Hebrew:wght@400;600&family=Noto+Sans+JP:wght@400;600&family=Noto+Sans+SC:wght@400;600&family=Noto+Serif+Devanagari:wght@400;600&family=Noto+Serif+Hebrew:wght@400;600&family=Noto+Serif+JP:wght@400;600&family=Noto+Serif+SC:wght@400;600&family=Noto+Serif+TC:wght@400;600&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Ponomar&family=Shafarik&family=Tiro+Devanagari+Sanskrit:ital@0;1&family=Triodion&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js" defer></script>
+</head>
+<body>
+
+    <!-- Верхняя панель симулятора мобильного экрана на ПК -->
+    <div id="debug-simulator-bar" class="debug-sim-bar hidden">
+        <div class="debug-sim-left">
+            <span class="debug-pill">📱 Вид смартфона</span>
+            <select id="sim-device-select" class="debug-device-select" title="Разрешение экрана">
+                <option value="390x844">iPhone 14/15 Pro (390×844)</option>
+                <option value="375x667">iPhone SE (375×667)</option>
+                <option value="412x915">Android Pixel (412×915)</option>
+            </select>
+        </div>
+        <button type="button" id="exit-mobile-sim-btn" class="debug-exit-btn">🖥️ ПК-студия</button>
+    </div>
+
+    <!-- Главный адаптивный каркас -->
+    <div id="app-viewport-wrapper" class="viewport-wrapper">
+        <div id="app" class="app-shell">
+
+            <!-- ЛЕВЫЙ САЙДБАР (ПК-студия) -->
+            <aside class="desktop-sidebar">
+                <div class="sidebar-brand">
+                    <div class="brand-logo">M</div>
+                    <div>
+                        <div class="brand-title">Multilingua</div>
+                        <div class="brand-subtitle">Concept &amp; Corpus Studio</div>
+                    </div>
+                </div>
+
+                <nav class="sidebar-nav" aria-label="Основная навигация ПК">
+                    <button type="button" class="nav-btn active" data-screen="dashboard" title="Главная панель (Alt+1)">
+                        <span class="nav-icon">🏛️</span>
+                        <span class="nav-label">Главная</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="cards" title="Облака элементарных слов-концептов (Alt+2)">
+                        <span class="nav-icon">🫧</span>
+                        <span class="nav-label">Облака концептов</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="dictionary" title="Мультиязыковой словарь • Поиск Ctrl+K (Alt+3)">
+                        <span class="nav-icon">📖</span>
+                        <span class="nav-label">Словарь</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="add" title="Ввод и связывание • Сохранение Ctrl+Enter (Alt+4)">
+                        <span class="nav-icon">⚡</span>
+                        <span class="nav-label">Быстрый ввод</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="reader" title="Композиции, словосочетания, разговорник и тексты (Alt+5)">
+                        <span class="nav-icon">📜</span>
+                        <span class="nav-label">Корпус и Учебник</span>
+                    </button>
+                </nav>
+
+                <div class="sidebar-stats" id="sidebar-stats-box">
+                    <div class="stat-mini-row"><span>Концептов:</span> <strong id="stat-concepts-count">0</strong></div>
+                    <div class="stat-mini-row"><span>Слов:</span> <strong id="stat-words-count">0</strong></div>
+                    <div class="stat-mini-row"><span>Языков:</span> <strong id="stat-langs-count">0</strong></div>
+                </div>
+
+                <div class="sidebar-footer">
+                    <button type="button" id="toggle-mobile-sim-btn" class="sim-toggle-btn" title="Переключить в мобильный вид для отладки интерфейса">
+                        📱 Мобильный вид
+                    </button>
+                </div>
+            </aside>
+
+            <!-- ОСНОВНАЯ КОЛОНКА -->
+            <div class="app-main-column">
+                <header class="app-header">
+                    <div class="header-left">
+                        <h1 id="header-screen-title">Multilingua</h1>
+                    </div>
+                    <div class="header-right">
+                        <button type="button" id="header-sim-switch-btn" class="header-mode-btn desktop-only-inline" title="Переключить в мобильный вид">📱 Mobile</button>
+                        <button type="button" id="connection-status" class="status-badge checking" title="Нажмите для синхронизации с базой данных Supabase">Загрузка...</button>
+                    </div>
+                </header>
+
+                <main class="app-content" id="main-scroll-area">
+                    <div id="main-container"></div>
+                </main>
+
+                <!-- Нижняя панель навигации (Мобильный вид) -->
+                <nav class="app-navigation" aria-label="Мобильная навигация">
+                    <button type="button" class="nav-btn active" data-screen="dashboard" title="Главная">
+                        <span class="nav-icon">🏛️</span>
+                        <span class="nav-label">Главная</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="cards" title="Облака концептов">
+                        <span class="nav-icon">🫧</span>
+                        <span class="nav-label">Облака</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="dictionary" title="Словарь">
+                        <span class="nav-icon">📖</span>
+                        <span class="nav-label">Словарь</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="add" title="Быстрый ввод">
+                        <span class="nav-icon">＋</span>
+                        <span class="nav-label">Ввод</span>
+                    </button>
+                    <button type="button" class="nav-btn" data-screen="reader" title="Корпус, словосочетания и тексты">
+                        <span class="nav-icon">📜</span>
+                        <span class="nav-label">Корпус</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Глобальный контейнер модальных окон и уведомлений внутри #app -->
+            <div id="global-modal-root"></div>
+            <div id="toast-container" class="toast-container"></div>
+
+        </div>
+    </div>
+
+    <!-- Модули приложения -->
+    <script src="smart_keyboard.js"></script>
+    <script src="app.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="cards.js"></script>
+    <script src="dictionary.js"></script>
+    <script src="add.js"></script>
+    <script src="reader.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
